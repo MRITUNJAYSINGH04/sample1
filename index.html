@@ -1,0 +1,611 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Heart, Music, Volume2, VolumeX, Sparkles, Star, ChevronDown, Smile, Shield, Sun, Cloud, Moon, X } from 'lucide-react';
+
+/**
+ * CUSTOM ASSETS & CONSTANTS
+ */
+const THEME = {
+  colors: {
+    navy: '#0B1C2D',
+    softPink: '#F6A6C1',
+    blushPink: '#FFD6E8',
+    cream: '#FFF7F9',
+    lavender: '#E6DFFF',
+    textDark: '#1a1a2e',
+    textLight: '#FFF7F9',
+  },
+  fonts: {
+    heading: '"Dancing Script", cursive',
+    body: '"Poppins", sans-serif',
+  }
+};
+
+const MUSIC_URL = "https://cdn.pixabay.com/download/audio/2022/02/10/audio_fc8c6e216e.mp3?filename=piano-moment-11629.mp3"; 
+
+const LOVE_NOTES = [
+  "Hey Dhanashri I love you more than you know",
+  "You are my favorite person always",
+  "Even on your bad days you are still my best choice",
+  "If you are reading this I am thinking about you",
+  "You make my world softer just by being in it",
+  "Your smile is my comfort place",
+  "You never have to earn my love it is already yours",
+  "I am proud of you always",
+  "Come here I am hugging you right now",
+  "You are safe loved and wanted"
+];
+
+/**
+ * UTILS: Sound Effect for Chime
+ * Uses Web Audio API for a soft, synthesized chime to avoid external dependencies
+ */
+const playSoftChime = () => {
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    
+    const ctx = new AudioContext();
+    const osc = ctx.createOscillator();
+    const gainNode = ctx.createGain();
+    
+    osc.connect(gainNode);
+    gainNode.connect(ctx.destination);
+    
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.1); // Slide up to A5
+    
+    gainNode.gain.setValueAtTime(0.1, ctx.currentTime);
+    gainNode.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1);
+    
+    osc.start();
+    osc.stop(ctx.currentTime + 1);
+  } catch (e) {
+    // Audio context might be blocked until user interaction, ignore error
+  }
+};
+
+/**
+ * COMPONENT: Floating Background Elements
+ */
+const FloatingBackground = () => {
+  const [elements, setElements] = useState([]);
+
+  useEffect(() => {
+    const items = Array.from({ length: 40 }).map((_, i) => ({
+      id: i,
+      left: Math.random() * 100,
+      animationDuration: 10 + Math.random() * 20,
+      delay: Math.random() * 10,
+      scale: 0.5 + Math.random() * 1,
+      type: Math.random() > 0.4 ? 'heart' : (Math.random() > 0.5 ? 'star' : 'sparkle'),
+      opacity: 0.2 + Math.random() * 0.5
+    }));
+    setElements(items);
+  }, []);
+
+  return (
+    <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
+      {elements.map((el) => (
+        <div
+          key={el.id}
+          className="absolute text-pink-200/40"
+          style={{
+            left: `${el.left}%`,
+            bottom: '-10%',
+            fontSize: `${el.scale}rem`,
+            opacity: el.opacity,
+            animation: `floatUp ${el.animationDuration}s linear infinite`,
+            animationDelay: `-${el.delay}s`
+          }}
+        >
+          {el.type === 'heart' ? '❤' : (el.type === 'star' ? '★' : '✨')}
+        </div>
+      ))}
+      <style>{`
+        @keyframes floatUp {
+          0% { transform: translateY(0) rotate(0deg); opacity: 0; }
+          10% { opacity: 0.6; }
+          90% { opacity: 0.6; }
+          100% { transform: translateY(-120vh) rotate(360deg); opacity: 0; }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+/**
+ * COMPONENT: Peek-a-boo Cat
+ * Surprises the user occasionally from bottom right
+ */
+const PeekabooCat = () => {
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const triggerPeek = () => {
+      setIsVisible(true);
+      setTimeout(() => setIsVisible(false), 3000); // Hide after 3s
+      
+      // Schedule next peek (random 15-40s)
+      const nextTime = 15000 + Math.random() * 25000;
+      setTimeout(triggerPeek, nextTime);
+    };
+
+    const timer = setTimeout(triggerPeek, 5000); // First peek
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div 
+      className={`fixed bottom-0 right-4 z-40 transition-transform duration-700 ease-in-out ${isVisible ? 'translate-y-4' : 'translate-y-full'}`}
+    >
+      <svg width="120" height="100" viewBox="0 0 120 100">
+        <path d="M20,100 L20,40 Q20,10 60,10 Q100,10 100,40 L100,100 Z" fill="#FFF7F9" stroke="#0B1C2D" strokeWidth="2"/>
+        <path d="M25,40 L15,15 L45,30 Z" fill="#FFF7F9" stroke="#0B1C2D" strokeWidth="2"/>
+        <path d="M95,40 L105,15 L75,30 Z" fill="#FFF7F9" stroke="#0B1C2D" strokeWidth="2"/>
+        <circle cx="45" cy="50" r="4" fill="#0B1C2D" />
+        <circle cx="75" cy="50" r="4" fill="#0B1C2D" />
+        <path d="M55,60 Q60,65 65,60" fill="none" stroke="#0B1C2D" strokeWidth="2" />
+        <text x="35" y="90" fontSize="12" fill="#F6A6C1">Peek!</text>
+      </svg>
+    </div>
+  );
+};
+
+/**
+ * COMPONENT: Animated SVG Cat Illustrations
+ */
+const CuddlingCats = ({ className }) => (
+  <svg viewBox="0 0 200 150" className={className}>
+    <style>{`
+      @keyframes tailSway {
+        0% { transform: rotate(0deg); }
+        50% { transform: rotate(10deg); }
+        100% { transform: rotate(0deg); }
+      }
+      @keyframes breathe {
+        0% { transform: scale(1); }
+        50% { transform: scale(1.02); }
+        100% { transform: scale(1); }
+      }
+      .tail { transform-origin: bottom center; animation: tailSway 3s infinite ease-in-out; }
+      .body { transform-origin: center; animation: breathe 4s infinite ease-in-out; }
+    `}</style>
+    <ellipse cx="100" cy="135" rx="70" ry="10" fill="#000" opacity="0.2" />
+    <g className="body">
+      <path d="M70,130 Q60,130 55,100 Q50,70 70,60 Q80,55 90,65 L90,130 Z" fill={THEME.colors.navy} />
+      <circle cx="70" cy="65" r="25" fill={THEME.colors.navy} />
+      <path d="M50,55 L45,35 L65,45 Z" fill={THEME.colors.navy} />
+      <path d="M85,55 L95,35 L75,45 Z" fill={THEME.colors.navy} />
+      <path d="M130,130 Q140,130 145,100 Q150,70 130,60 Q120,55 110,65 L110,130 Z" fill={THEME.colors.cream} />
+      <circle cx="130" cy="65" r="25" fill={THEME.colors.cream} />
+      <path d="M115,55 L105,35 L125,45 Z" fill={THEME.colors.cream} />
+      <path d="M150,55 L160,35 L135,45 Z" fill={THEME.colors.cream} />
+    </g>
+    <g className="tail">
+       <path d="M55,120 Q30,120 40,90 Q50,60 100,80" fill="none" stroke={THEME.colors.navy} strokeWidth="8" strokeLinecap="round" />
+    </g>
+    <g className="tail" style={{ animationDelay: '0.5s' }}>
+       <path d="M145,120 Q170,120 160,90 Q150,60 100,80" fill="none" stroke={THEME.colors.cream} strokeWidth="8" strokeLinecap="round" />
+    </g>
+    <text x="62" y="70" fontSize="12" fill={THEME.colors.cream}>^ ω ^</text>
+    <text x="122" y="70" fontSize="12" fill={THEME.colors.navy}>^ . ^</text>
+    <text x="95" y="40" fontSize="15" fill={THEME.colors.softPink} className="animate-pulse">♥</text>
+    <text x="85" y="30" fontSize="10" fill={THEME.colors.blushPink} className="animate-bounce" style={{ animationDelay: '0.2s' }}>♥</text>
+    <text x="105" y="30" fontSize="10" fill={THEME.colors.blushPink} className="animate-bounce" style={{ animationDelay: '0.4s' }}>♥</text>
+  </svg>
+);
+
+const SleepyCats = ({ className }) => (
+  <svg viewBox="0 0 200 120" className={className}>
+    <style>{`
+      @keyframes snore {
+        0% { transform: scale(1) translateY(0); opacity: 0; }
+        50% { opacity: 1; }
+        100% { transform: scale(1.5) translateY(-20px); opacity: 0; }
+      }
+      .zzz { animation: snore 3s infinite ease-out; }
+    `}</style>
+    <ellipse cx="80" cy="90" rx="40" ry="25" fill={THEME.colors.navy} />
+    <circle cx="60" cy="95" r="18" fill={THEME.colors.navy} />
+    <ellipse cx="120" cy="90" rx="40" ry="25" fill={THEME.colors.cream} />
+    <circle cx="140" cy="95" r="18" fill={THEME.colors.cream} />
+    <text x="100" y="50" fontSize="20" fill={THEME.colors.softPink} className="zzz">z</text>
+    <text x="115" y="40" fontSize="15" fill={THEME.colors.softPink} className="zzz" style={{ animationDelay: '1s' }}>z</text>
+  </svg>
+);
+
+/**
+ * COMPONENT: Music Player
+ */
+const AudioPlayer = () => {
+  const [isPlaying, setIsPlaying] = useState(false);
+  const audioRef = useRef(null);
+
+  const togglePlay = (e) => {
+    e.stopPropagation(); // Prevent triggering hidden note
+    if (audioRef.current) {
+      if (isPlaying) {
+        audioRef.current.pause();
+      } else {
+        audioRef.current.play().catch(e => console.log("Interaction needed first"));
+      }
+      setIsPlaying(!isPlaying);
+    }
+  };
+
+  return (
+    <div className="fixed bottom-6 right-6 z-50">
+      <audio ref={audioRef} loop src={MUSIC_URL} />
+      <button 
+        onClick={togglePlay}
+        className="flex items-center gap-2 bg-white/90 backdrop-blur-sm text-pink-500 px-4 py-3 rounded-full shadow-lg hover:scale-105 transition-all duration-300 border border-pink-100"
+      >
+        <span className="text-sm font-medium hidden md:inline font-['Poppins']">
+          {isPlaying ? "Pause" : "Play Music"}
+        </span>
+        {isPlaying ? <Volume2 size={20} className="animate-pulse" /> : <VolumeX size={20} />}
+      </button>
+    </div>
+  );
+};
+
+/**
+ * MAIN COMPONENT
+ */
+const App = () => {
+  const [notesPool, setNotesPool] = useState([...LOVE_NOTES]);
+  const [activeNotes, setActiveNotes] = useState([]); // Array of {id, x, y, text}
+  const [clickEffects, setClickEffects] = useState([]); // Array of {id, x, y}
+  const noteIdCounter = useRef(0);
+
+  useEffect(() => {
+    // Add Google Fonts
+    const link = document.createElement('link');
+    link.href = 'https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;600;700&family=Poppins:wght@300;400;500&display=swap';
+    link.rel = 'stylesheet';
+    document.head.appendChild(link);
+    return () => document.head.removeChild(link);
+  }, []);
+
+  // Handle global clicks for Hidden Notes & Sparkles
+  const handleGlobalClick = (e) => {
+    // 1. Create Click Sparkle
+    const newEffect = { id: Date.now(), x: e.clientX, y: e.clientY };
+    setClickEffects(prev => [...prev, newEffect]);
+    setTimeout(() => {
+      setClickEffects(prev => prev.filter(eff => eff.id !== newEffect.id));
+    }, 1000);
+
+    // 2. Play Chime
+    playSoftChime();
+
+    // 3. Logic for Hidden Notes (don't spawn if clicking buttons/interactive elements)
+    if (e.target.closest('button')) return;
+
+    let nextNoteText;
+    let newPool = [...notesPool];
+
+    if (newPool.length === 0) {
+      newPool = [...LOVE_NOTES]; // Reset pool
+    }
+
+    // Pick random note
+    const randomIndex = Math.floor(Math.random() * newPool.length);
+    nextNoteText = newPool[randomIndex];
+    newPool.splice(randomIndex, 1);
+    setNotesPool(newPool);
+
+    const newNote = {
+      id: noteIdCounter.current++,
+      x: e.clientX,
+      y: e.clientY,
+      text: nextNoteText
+    };
+
+    setActiveNotes(prev => [...prev, newNote]);
+
+    // Remove note after 4 seconds
+    setTimeout(() => {
+      setActiveNotes(prev => prev.filter(n => n.id !== newNote.id));
+    }, 4000);
+  };
+
+  const scrollToContent = (e) => {
+    e.stopPropagation();
+    document.getElementById('love-message').scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const questions = [
+    {
+      q: "Do you really love me",
+      a: "Yes I love you deeply calmly and genuinely. My love does not disappear on bad days."
+    },
+    {
+      q: "Am I enough for you",
+      a: "You are more than enough exactly as you are right now."
+    },
+    {
+      q: "Will you stay when I am sad",
+      a: "I will stay even when you cannot smile even when you cry and even when words fail."
+    },
+    {
+      q: "Do my feelings matter to you",
+      a: "Your feelings matter to me more than anything and I take them seriously."
+    },
+    {
+      q: "Will you ever leave me",
+      a: "I choose you every day not just on easy days but on heavy ones too."
+    },
+    {
+      q: "Do you still love me when I am quiet",
+      a: "Yes even in silence my love remains the same."
+    }
+  ];
+
+  return (
+    <div 
+      onClick={handleGlobalClick}
+      className="min-h-screen relative w-full overflow-x-hidden selection:bg-pink-200 selection:text-pink-900 cursor-pointer"
+    >
+      
+      {/* Dynamic Background Gradient */}
+      <div 
+        className="fixed inset-0 z-[-1]"
+        style={{
+          background: `linear-gradient(135deg, ${THEME.colors.navy}, #2a4158, ${THEME.colors.softPink})`
+        }}
+      />
+      
+      <FloatingBackground />
+      <AudioPlayer />
+      <PeekabooCat />
+
+      {/* --- CLICK EFFECTS (Heart Bursts) --- */}
+      {clickEffects.map(effect => (
+        <div 
+          key={effect.id} 
+          className="fixed pointer-events-none z-50"
+          style={{ left: effect.x, top: effect.y }}
+        >
+          {[...Array(6)].map((_, i) => (
+             <Heart 
+               key={i}
+               size={16}
+               className="absolute text-pink-300 fill-pink-300 animate-ping"
+               style={{
+                 transform: `rotate(${i * 60}deg) translate(20px)`,
+                 animationDuration: '0.6s'
+               }}
+             />
+          ))}
+          <Sparkles className="absolute -translate-x-1/2 -translate-y-1/2 text-yellow-200 animate-spin" size={24} />
+        </div>
+      ))}
+
+      {/* --- HIDDEN NOTES POPUPS --- */}
+      {activeNotes.map(note => (
+        <div
+          key={note.id}
+          className="fixed z-50 pointer-events-none animate-bounce-in"
+          style={{ 
+            left: Math.min(window.innerWidth - 200, Math.max(20, note.x)), // Keep within bounds
+            top: Math.max(50, note.y - 100)
+          }}
+        >
+          <div className="bg-white/95 backdrop-blur-md p-4 rounded-xl rounded-bl-none shadow-xl border-2 border-pink-200 max-w-[250px] relative">
+            <p style={{ fontFamily: THEME.fonts.body }} className="text-[#0B1C2D] text-sm font-medium">
+              {note.text}
+            </p>
+            {/* Tiny happy cat graphic */}
+            <div className="absolute -top-6 -right-4 animate-bounce">
+              <svg width="40" height="40" viewBox="0 0 40 40">
+                 <circle cx="20" cy="20" r="15" fill={THEME.colors.softPink} />
+                 <text x="10" y="25" fontSize="16">🐱</text>
+              </svg>
+            </div>
+          </div>
+        </div>
+      ))}
+
+      {/* --- HERO SECTION --- */}
+      <section className="min-h-screen flex flex-col items-center justify-center p-6 text-center relative z-10">
+        
+        {/* Floating Instruction */}
+        <div className="absolute top-20 animate-pulse bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full border border-white/30">
+          <p className="text-white text-sm font-medium flex items-center gap-2">
+            <Sparkles size={14} /> Tap anywhere to find little love surprises 💗
+          </p>
+        </div>
+
+        <div className="animate-fade-in-up">
+          <CuddlingCats className="w-64 h-48 md:w-96 md:h-72 drop-shadow-2xl mx-auto mb-8 transform hover:scale-105 transition-transform duration-700" />
+          
+          <h1 
+            style={{ fontFamily: THEME.fonts.heading }}
+            className="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight drop-shadow-[0_4px_4px_rgba(0,0,0,0.3)]"
+          >
+            Dhanashri,<br/>this world is only for you
+          </h1>
+          
+          <p 
+            style={{ fontFamily: THEME.fonts.body }}
+            className="text-lg md:text-xl text-pink-100/90 mb-12 max-w-lg mx-auto font-light tracking-wide"
+          >
+            Whenever you feel sad tired or lonely come here and feel my love
+          </p>
+
+          <button 
+            onClick={scrollToContent}
+            className="group relative bg-pink-300/20 hover:bg-pink-300/30 backdrop-blur-md border border-pink-200/40 text-white px-8 py-4 rounded-full transition-all duration-300 hover:shadow-[0_0_20px_rgba(246,166,193,0.5)] z-20"
+          >
+            <span style={{ fontFamily: THEME.fonts.body }} className="flex items-center gap-2 text-lg">
+              Feel my love <Heart className="fill-pink-300 text-pink-300 group-hover:scale-125 transition-transform duration-300" size={20} />
+            </span>
+          </button>
+        </div>
+
+        <div className="absolute bottom-10 animate-bounce text-pink-200/50">
+          <ChevronDown size={32} />
+        </div>
+      </section>
+
+      {/* --- MAIN CONTENT CONTAINER --- */}
+      <div className="w-full max-w-5xl mx-auto px-4 pb-24 relative z-10 space-y-24 md:space-y-32">
+        
+        {/* Love Message Card */}
+        <section id="love-message" className="pt-12">
+          <div className="bg-white/90 backdrop-blur-xl rounded-[3rem] p-8 md:p-14 shadow-2xl border border-pink-100 text-center transform hover:scale-[1.01] transition-all duration-500 relative overflow-hidden group">
+             {/* Sparkles effect */}
+             <div className="absolute top-10 left-10 text-pink-300 animate-pulse"><Sparkles size={24} /></div>
+             <div className="absolute bottom-10 right-10 text-pink-300 animate-pulse delay-75"><Sparkles size={24} /></div>
+             
+             <div className="flex justify-center mb-6">
+               <div className="bg-pink-100 p-4 rounded-full shadow-inner">
+                 <Heart className="text-pink-500 fill-pink-500 animate-pulse" size={40} />
+               </div>
+             </div>
+
+             <h2 
+               style={{ fontFamily: THEME.fonts.heading }}
+               className="text-4xl md:text-5xl text-[#0B1C2D] mb-6"
+             >
+               My Dhanashri
+             </h2>
+
+             <p 
+               style={{ fontFamily: THEME.fonts.body }}
+               className="text-lg md:text-2xl text-gray-700 leading-relaxed italic"
+             >
+               "Dhanashri you are not difficult you are not too much and you never need to change to be loved. I am here and I care deeply."
+             </p>
+          </div>
+        </section>
+
+        {/* Q&A Section - Everything your heart asks */}
+        <section>
+          <div className="text-center mb-12">
+            <h2 
+              style={{ fontFamily: THEME.fonts.heading }}
+              className="text-white text-4xl md:text-6xl mb-4 drop-shadow-lg"
+            >
+              Everything your heart ever asks
+            </h2>
+            <div className="w-24 h-1 bg-pink-400 mx-auto rounded-full opacity-70"></div>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            {questions.map((item, idx) => (
+              <div 
+                key={idx}
+                className="bg-[#0B1C2D]/60 backdrop-blur-lg border border-pink-500/30 p-8 rounded-[2rem] hover:bg-[#0B1C2D]/80 transition-all duration-300 group hover:-translate-y-2"
+              >
+                <h3 
+                  style={{ fontFamily: THEME.fonts.body }}
+                  className="text-pink-200 text-xl font-medium mb-4 flex items-center gap-3"
+                >
+                  <span className="bg-pink-500/20 p-2 rounded-full"><Heart size={16} /></span>
+                  {item.q}
+                </h3>
+                <p 
+                  style={{ fontFamily: THEME.fonts.body }}
+                  className="text-white text-lg font-light leading-relaxed"
+                >
+                  {item.a}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Poetry Section */}
+        <section className="text-center relative">
+          <div className="absolute top-0 left-1/4 animate-bounce delay-1000 opacity-50"><Star className="text-yellow-200" size={24}/></div>
+          <div className="absolute top-10 right-1/4 animate-bounce opacity-50"><Star className="text-yellow-200" size={18}/></div>
+
+          <h2 
+            style={{ fontFamily: THEME.fonts.heading }}
+            className="text-white text-4xl md:text-6xl mb-12 flex items-center justify-center gap-4"
+          >
+             For Dhanashri from my heart
+          </h2>
+
+          <div className="grid md:grid-cols-2 gap-8">
+            {[
+              "If your heart feels tired come rest in mine\nI will hold you gently until you shine",
+              "You are not alone even when days feel long\nMy love for you stays steady and strong"
+            ].map((poem, idx) => (
+              <div 
+                key={idx}
+                className="bg-gradient-to-br from-pink-100/10 to-pink-500/10 backdrop-blur-md border border-pink-200/30 p-10 rounded-[2rem] hover:border-pink-300/60 transition-all duration-500"
+              >
+                <p 
+                  style={{ fontFamily: THEME.fonts.heading }}
+                  className="text-pink-50 whitespace-pre-line leading-loose text-2xl md:text-3xl tracking-wide"
+                >
+                  {poem}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Support & Affirmations */}
+        <section>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[
+              { icon: Shield, text: "You are safe with me" },
+              { icon: Heart, text: "You are deeply loved" },
+              { icon: Cloud, text: "Your emotions are valid" },
+              { icon: Moon, text: "You never have to pretend" },
+            ].map((item, idx) => (
+              <div 
+                key={idx}
+                className="bg-white/90 backdrop-blur-md rounded-3xl p-8 flex flex-col items-center justify-center gap-4 hover:-translate-y-2 transition-transform duration-300 shadow-xl border-2 border-pink-100 group"
+              >
+                <div className="bg-pink-50 p-4 rounded-full group-hover:bg-pink-100 transition-colors">
+                  <item.icon className="text-pink-400" size={32} />
+                </div>
+                <span style={{ fontFamily: THEME.fonts.body }} className="text-gray-800 font-medium text-lg text-center">
+                  {item.text}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Closing Section */}
+        <section className="text-center pt-12 pb-24">
+           <SleepyCats className="w-56 h-40 mx-auto mb-8 opacity-90" />
+           
+           <div className="bg-[#0B1C2D]/80 backdrop-blur-md inline-block px-10 py-8 rounded-[3rem] border border-pink-500/30 shadow-2xl relative">
+             <div className="absolute -top-4 -right-4 bg-pink-500 rounded-full p-2 animate-bounce">
+                <Heart className="text-white fill-white" size={20} />
+             </div>
+             <p 
+               style={{ fontFamily: THEME.fonts.heading }}
+               className="text-3xl md:text-4xl text-pink-200 leading-relaxed"
+             >
+               Dhanashri,<br/>
+               <span className="text-white mt-2 block">no matter what happens my love will always reach you.</span>
+             </p>
+           </div>
+        </section>
+
+      </div>
+      
+      <style>{`
+        @keyframes bounce-in {
+          0% { transform: scale(0); opacity: 0; }
+          60% { transform: scale(1.1); opacity: 1; }
+          100% { transform: scale(1); }
+        }
+        .animate-bounce-in {
+          animation: bounce-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default App;
